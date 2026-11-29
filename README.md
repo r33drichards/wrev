@@ -130,13 +130,25 @@ for the reviewer setup and metric definitions.
 
 | Metric | Wrev | Codex CLI |
 | --- | ---: | ---: |
-| Findings submitted | **331** | 209 |
-| Grounded precision | **86.4%** | 83.2% |
-| Grounded recall | **7.8%** | 4.7% |
-| Augmented precision | **75.5%** | 70.8% |
-| Augmented recall | **10.6%** | 6.1% |
-| False positives (% of submissions) | **81 (24.5%)** | 61 (29.2%) |
-| Novel true positives | **79** | 39 |
+| Findings submitted | 178 | **209** |
+| Grounded precision | **91.2%** | 83.2% |
+| Grounded recall | **5.5%** | 4.7% |
+| Augmented precision | **84.8%** | 70.8% |
+| Augmented recall | **6.4%** | 6.1% |
+| False positives (% of submissions) | **15 (8.4%)** | 61 (29.2%) |
+| Novel true positives | 27 | **39** |
+
+The Wrev figures above are from a re-run on 2026-11-29 with the
+prompt-caching build (PR #16), using the same judge, scoring prompts,
+and golden set.
+That run completed 217 of the 219 pull requests; `github/gh-aw` and
+`openai/openai-dotnet` were skipped after repeated infrastructure
+failures, so the earlier statement that both runs completed all 219
+applies to the original runs only. The re-run submitted fewer findings
+with higher precision and fewer false positives, at lower recall.
+Across the re-run's review rounds, 89.4% of input tokens were served
+from the prompt cache (51,959,552 of 58,093,707), up from roughly 5%
+before the prompt-caching fixes.
 
 ### Resource usage sample
 
