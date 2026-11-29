@@ -150,6 +150,18 @@ Across the re-run's review rounds, 89.4% of input tokens were served
 from the prompt cache (51,959,552 of 58,093,707), up from roughly 5%
 before the prompt-caching fixes.
 
+Resource totals for the full-corpus re-run (native Linux build, all
+217 completed pull requests; token counts are summed over review
+rounds from the run logs and include a small number of retried
+attempts):
+
+| Full-corpus re-run | Total | Average per PR |
+| --- | ---: | ---: |
+| Input tokens | 58,093,707 | 267,713 |
+| Cached input tokens | 51,959,552 (89.4%) | 239,445 |
+| Output tokens | 223,383 | 1,029 |
+| Review time | 8,766 s | 40.4 s |
+
 ### Resource usage sample
 
 A separate run measured three matched PRs with GPT-6 Luna, one review at a time.
