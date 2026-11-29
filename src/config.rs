@@ -90,6 +90,20 @@ pub fn model_timeout() -> Result<Duration> {
     seconds("WREV_MODEL_TIMEOUT_SECS", 180)
 }
 
+/// How long the provider should retain the prompt-cache prefix shared by
+/// reviews. Defaults to "24h" so a batch of reviews of one repository reuses
+/// the cached prefix instead of expiring between tasks; set
+/// WREV_PROMPT_CACHE_RETENTION to "off" to omit the field.
+pub fn prompt_cache_retention() -> Result<Option<String>> {
+    match optional(environment()?, "WREV_PROMPT_CACHE_RETENTION")? {
+        None => Ok(Some("24h".to_owned())),
+        Some(value) if value.eq_ignore_ascii_case("off") || value.eq_ignore_ascii_case("none") => {
+            Ok(None)
+        }
+        Some(value) => Ok(Some(value)),
+    }
+}
+
 #[cfg(any(unix, feature = "mysql-backend"))]
 pub fn auth_timeout() -> Result<Duration> {
     seconds("WREV_AUTH_TIMEOUT_SECS", 30)

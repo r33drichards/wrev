@@ -133,6 +133,9 @@ pub(crate) fn run_agent(
     definitions[0]["description"] = json!(
         "Run JavaScript to read the mounted review snapshot. Use await fs.readText(path, {startLine, maxLines}) or await fs.listDir(path, {offset}). Use console.log to return results. Each invocation starts a fresh context."
     );
+    // Reviews of one repository share a prompt-cache prefix; scope the cache
+    // key to the repository part of the review identity ("owner/repo#pr:...").
+    let cache_scope = _identity.split('#').next().unwrap_or("unknown");
     let prompt = |messages: &[Value]| {
         crate::model::prompt(
             model_client,
@@ -141,6 +144,7 @@ pub(crate) fn run_agent(
             messages,
             &definitions,
             include_str!("review_prompt.md"),
+            cache_scope,
         )
     };
     let tools = std::cell::OnceCell::new();

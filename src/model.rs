@@ -53,10 +53,9 @@ pub fn prompt(
     messages: &[Value],
     tools: &[Value],
     instructions: &str,
+    cache_scope: &str,
 ) -> Result<Vec<Value>> {
-    let body = json!({"model": model, "input": messages,
-        "tools": tools, "instructions": instructions, "store": false, "stream": true,
-        "include": ["reasoning.encrypted_content"]});
+    let body = request_body(model, messages, tools, instructions, cache_scope)?;
     #[cfg(not(all(target_os = "wasi", target_env = "p2")))]
     let response = client
         .post("https://api.openai.com/v1/responses")
@@ -76,6 +75,38 @@ pub fn prompt(
     read_completed(BufReader::new(response))
 }
 
+/// Build the Responses request body.
+///
+/// The review instructions lead the input as a developer message so they head
+/// the cacheable prefix: the top-level `instructions` field is appended after
+/// the input on current models and is billed uncached on every request.
+/// Everything ahead of the first tool result (these instructions, the tool
+/// definitions, and the caller's constant first message) is byte-identical
+/// across reviews, and `prompt_cache_key` pins requests with the same prefix
+/// to the same cache so the shared prefix is read back instead of re-billed.
+/// `cache_scope` (the repository being reviewed) keeps that affinity per
+/// repository. Bump the key's version prefix whenever the static prefix
+/// changes shape.
+fn request_body(
+    model: &str,
+    messages: &[Value],
+    tools: &[Value],
+    instructions: &str,
+    cache_scope: &str,
+) -> Result<Value> {
+    let mut input = Vec::with_capacity(messages.len() + 1);
+    input.push(json!({"role": "developer", "content": instructions}));
+    input.extend(messages.iter().cloned());
+    let mut body = json!({"model": model, "input": input,
+        "tools": tools, "store": false, "stream": true,
+        "include": ["reasoning.encrypted_content"],
+        "prompt_cache_key": format!("wrev-review-v1:{model}:{cache_scope}")});
+    if let Some(retention) = crate::config::prompt_cache_retention()? {
+        body["prompt_cache_retention"] = json!(retention);
+    }
+    Ok(body)
+}
+
 // SSE data can span multiple lines. Only a completed response is a successful turn.
 fn read_completed(reader: impl BufRead) -> Result<Vec<Value>> {
     let mut data = String::new();
@@ -90,6 +121,17 @@ fn read_completed(reader: impl BufRead) -> Result<Vec<Value>> {
             data.clear();
             match event["type"].as_str() {
                 Some("response.completed") => {
+                    // Token counts are not conversation data; keep them so
+                    // prompt-cache behaviour stays measurable per round.
+                    let usage = &event["response"]["usage"];
+                    if !usage.is_null() {
+                        eprintln!(
+                            "usage: input_tokens={} cached_tokens={} output_tokens={}",
+                            usage["input_tokens"],
+                            usage["input_tokens_details"]["cached_tokens"],
+                            usage["output_tokens"]
+                        );
+                    }
                     return Ok(event["response"]["output"]
                         .as_array()
                         .context("Completed response missing output")?
@@ -137,6 +179,30 @@ mod tests {
         let error = read_completed(&data[..]).unwrap_err().to_string();
         assert!(error.contains("subscription_sharing_usage_limit_exceeded"));
         assert!(!error.contains("private"));
+    }
+
+    #[test]
+    fn request_body_leads_with_cacheable_instructions() {
+        let messages = vec![json!({"role": "user", "content": "Review the pull request."})];
+        let body = request_body(
+            "some-model",
+            &messages,
+            &[json!({"type": "function", "name": "run_js"})],
+            "Review carefully.",
+            "owner/repo",
+        )
+        .unwrap();
+        // Instructions are the first input item, not the uncached top-level field.
+        assert!(body.get("instructions").is_none());
+        assert_eq!(body["input"][0]["role"], "developer");
+        assert_eq!(body["input"][0]["content"], "Review carefully.");
+        assert_eq!(body["input"][1]["role"], "user");
+        // A stable, repository-scoped cache key and extended retention.
+        assert_eq!(
+            body["prompt_cache_key"],
+            "wrev-review-v1:some-model:owner/repo"
+        );
+        assert_eq!(body["prompt_cache_retention"], "24h");
     }
 
     #[test]
