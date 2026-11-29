@@ -197,12 +197,13 @@ mod tests {
         assert_eq!(body["input"][0]["role"], "developer");
         assert_eq!(body["input"][0]["content"], "Review carefully.");
         assert_eq!(body["input"][1]["role"], "user");
-        // A stable, repository-scoped cache key and extended retention.
+        // A stable, repository-scoped cache key. Retention is omitted unless
+        // opted in: the ChatGPT-token path rejects the field.
         assert_eq!(
             body["prompt_cache_key"],
             "wrev-review-v1:some-model:owner/repo"
         );
-        assert_eq!(body["prompt_cache_retention"], "24h");
+        assert!(body.get("prompt_cache_retention").is_none());
     }
 
     #[test]

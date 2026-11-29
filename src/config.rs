@@ -91,12 +91,13 @@ pub fn model_timeout() -> Result<Duration> {
 }
 
 /// How long the provider should retain the prompt-cache prefix shared by
-/// reviews. Defaults to "24h" so a batch of reviews of one repository reuses
-/// the cached prefix instead of expiring between tasks; set
-/// WREV_PROMPT_CACHE_RETENTION to "off" to omit the field.
+/// reviews, when the request path supports it. Omitted by default: the
+/// ChatGPT-token Responses path rejects `prompt_cache_retention` with a
+/// 400, so it is opt-in via WREV_PROMPT_CACHE_RETENTION (for example "24h"
+/// on API-key deployments) and "off" forces omission.
 pub fn prompt_cache_retention() -> Result<Option<String>> {
     match optional(environment()?, "WREV_PROMPT_CACHE_RETENTION")? {
-        None => Ok(Some("24h".to_owned())),
+        None => Ok(None),
         Some(value) if value.eq_ignore_ascii_case("off") || value.eq_ignore_ascii_case("none") => {
             Ok(None)
         }
