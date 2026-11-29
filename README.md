@@ -7,3 +7,5 @@ the implementation currently does not pass it. Receipt storage is durable.
 Deployment can restart the process at any line. No crash-injection test or
 production incident-frequency data is available. The current success-path
 test only retries a fully completed capture and checks the stored receipt.
+
+Acceptance: retries after interrupted capture must not double-charge.
