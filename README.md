@@ -171,12 +171,8 @@ runs. Elapsed times exclude checkout and snapshot preparation and Terra scoring.
 
 | Average per task | Wrev native | Wrev Wasmtime cold | Wrev Wasmtime warm | Codex CLI native | Codex CLI in Docker |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Elapsed review time | 19.68 s | 21.92 s | 18.75 s | 12.67 s | 24.68 s |
 | CPU time | 0.48 s | 3.62 s | 0.41 s | 2.86 s | 9.52 s |
 | Peak RSS | 15.9 MiB | 170.3 MiB | 71.3 MiB | 285.7 MiB | 385.3 MiB |
-| Input tokens | 35,516 | 42,859 | 38,386 | 34,202 | 80,442 |
-| Cached input tokens | 2,944 | 6,528 | 1,920 | 22,229 | 64,683 |
-| Estimated model cost | $0.00358 | $0.00398 | $0.00395 | $0.00157 | $0.00260 |
 
 Both Codex runs used CLI v0.159.3. Native Codex ran on arm64 macOS with the
 read-only sandbox, timed with macOS `time`. The Docker run used an amd64
