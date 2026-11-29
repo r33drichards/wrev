@@ -53,13 +53,22 @@ pub fn prompt(
     messages: &[Value],
     tools: &[Value],
     instructions: &str,
-    cache_scope: &str,
 ) -> Result<Vec<Value>> {
-    let body = request_body(model, messages, tools, instructions, cache_scope)?;
+    let body = request_body(model, messages, tools, instructions)?;
     #[cfg(not(all(target_os = "wasi", target_env = "p2")))]
     let response = client
         .post("https://api.openai.com/v1/responses")
         .bearer_auth(token)
+        // The ChatGPT-token backend derives prompt-cache affinity from the
+        // session-id header, and the cache partition follows it: a per-review
+        // session id leaves every review cold despite the identical static
+        // prefix (verified live — a second review's first round read back 0
+        // cached tokens, its second round 1,152 from its own first round).
+        // Reviews are a batch fan-out over one shared prefix, so the header
+        // carries the shared cache key, not a per-review identity. Prefix
+        // hashing still decides what actually hits. The WASI host path
+        // builds its own headers and omits it.
+        .header("session-id", cache_key(model))
         .json(&body)
         .send()?
         .error_for_status()?;
@@ -75,6 +84,13 @@ pub fn prompt(
     read_completed(BufReader::new(response))
 }
 
+/// The shared prompt-cache identity for review requests: one key per model
+/// and static-prefix version. Bump the version whenever the static prefix
+/// changes shape.
+fn cache_key(model: &str) -> String {
+    format!("wrev-review-v1:{model}")
+}
+
 /// Build the Responses request body.
 ///
 /// The review instructions lead the input as a developer message so they head
@@ -84,15 +100,11 @@ pub fn prompt(
 /// definitions, and the caller's constant first message) is byte-identical
 /// across reviews, and `prompt_cache_key` pins requests with the same prefix
 /// to the same cache so the shared prefix is read back instead of re-billed.
-/// `cache_scope` (the repository being reviewed) keeps that affinity per
-/// repository. Bump the key's version prefix whenever the static prefix
-/// changes shape.
 fn request_body(
     model: &str,
     messages: &[Value],
     tools: &[Value],
     instructions: &str,
-    cache_scope: &str,
 ) -> Result<Value> {
     let mut input = Vec::with_capacity(messages.len() + 1);
     input.push(json!({"role": "developer", "content": instructions}));
@@ -100,7 +112,7 @@ fn request_body(
     let mut body = json!({"model": model, "input": input,
         "tools": tools, "store": false, "stream": true,
         "include": ["reasoning.encrypted_content"],
-        "prompt_cache_key": format!("wrev-review-v1:{model}:{cache_scope}")});
+        "prompt_cache_key": cache_key(model)});
     if let Some(retention) = crate::config::prompt_cache_retention()? {
         body["prompt_cache_retention"] = json!(retention);
     }
@@ -189,7 +201,6 @@ mod tests {
             &messages,
             &[json!({"type": "function", "name": "run_js"})],
             "Review carefully.",
-            "owner/repo",
         )
         .unwrap();
         // Instructions are the first input item, not the uncached top-level field.
@@ -197,12 +208,9 @@ mod tests {
         assert_eq!(body["input"][0]["role"], "developer");
         assert_eq!(body["input"][0]["content"], "Review carefully.");
         assert_eq!(body["input"][1]["role"], "user");
-        // A stable, repository-scoped cache key. Retention is omitted unless
-        // opted in: the ChatGPT-token path rejects the field.
-        assert_eq!(
-            body["prompt_cache_key"],
-            "wrev-review-v1:some-model:owner/repo"
-        );
+        // One stable cache key per model and prefix version. Retention is
+        // omitted unless opted in: the ChatGPT-token path rejects the field.
+        assert_eq!(body["prompt_cache_key"], "wrev-review-v1:some-model");
         assert!(body.get("prompt_cache_retention").is_none());
     }
 

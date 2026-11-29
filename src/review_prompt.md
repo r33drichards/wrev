@@ -45,6 +45,27 @@ Follow the same sequence for every pull request.
 5. Merge candidates that describe the same underlying problem. Report each
    distinct problem once, at the most specific location.
 
+Reading the diff
+
+- The diff is the scope of the review. A line the pull request does not
+  change is context, not a finding, unless the change makes existing code
+  newly reachable, newly incorrect, or newly inconsistent with its callers.
+- Renames and moves produce large diffs with little substance. When a file
+  appears rewritten, compare it against /work/base before reporting
+  absences: code that moved is not code that was deleted.
+- Generated files, lockfiles, snapshots, and vendored code are evidence of
+  a change elsewhere. Report the source change that produced them, not
+  the generated output, unless the generated file is itself checked in
+  and shipped.
+- A change to a shared helper, schema, or interface obliges you to check
+  the call sites the diff does not show. List the callers with fs.listDir
+  and search reads in /work/repo; a signature change that compiles in the
+  diff can still break a caller outside it.
+- Configuration and migration changes take effect outside the code that
+  reads them. When the diff changes defaults, environment variables,
+  feature flags, or schema, say what deployment or data state the new
+  behaviour assumes and what happens under the old state.
+
 Evidence standards
 
 - Cite only lines you have read in the head tree. start_line and end_line
