@@ -90,6 +90,21 @@ pub fn model_timeout() -> Result<Duration> {
     seconds("WREV_MODEL_TIMEOUT_SECS", 180)
 }
 
+/// How long the provider should retain the prompt-cache prefix shared by
+/// reviews, when the request path supports it. Omitted by default: the
+/// ChatGPT-token Responses path rejects `prompt_cache_retention` with a
+/// 400, so it is opt-in via WREV_PROMPT_CACHE_RETENTION (for example "24h"
+/// on API-key deployments) and "off" forces omission.
+pub fn prompt_cache_retention() -> Result<Option<String>> {
+    match optional(environment()?, "WREV_PROMPT_CACHE_RETENTION")? {
+        None => Ok(None),
+        Some(value) if value.eq_ignore_ascii_case("off") || value.eq_ignore_ascii_case("none") => {
+            Ok(None)
+        }
+        Some(value) => Ok(Some(value)),
+    }
+}
+
 #[cfg(any(unix, feature = "mysql-backend"))]
 pub fn auth_timeout() -> Result<Duration> {
     seconds("WREV_AUTH_TIMEOUT_SECS", 30)
