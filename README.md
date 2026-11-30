@@ -130,13 +130,37 @@ for the reviewer setup and metric definitions.
 
 | Metric | Wrev | Codex CLI |
 | --- | ---: | ---: |
-| Findings submitted | **331** | 209 |
-| Grounded precision | **86.4%** | 83.2% |
-| Grounded recall | **7.8%** | 4.7% |
-| Augmented precision | **75.5%** | 70.8% |
-| Augmented recall | **10.6%** | 6.1% |
-| False positives (% of submissions) | **81 (24.5%)** | 61 (29.2%) |
-| Novel true positives | **79** | 39 |
+| Findings submitted | 178 | **209** |
+| Grounded precision | **91.2%** | 83.2% |
+| Grounded recall | **5.5%** | 4.7% |
+| Augmented precision | **84.8%** | 70.8% |
+| Augmented recall | **6.4%** | 6.1% |
+| False positives (% of submissions) | **15 (8.4%)** | 61 (29.2%) |
+| Novel true positives | 27 | **39** |
+
+The Wrev figures above are from a re-run on 2026-11-29 with the
+prompt-caching build (PR #16), using the same judge, scoring prompts,
+and golden set.
+That run completed 217 of the 219 pull requests; `github/gh-aw` and
+`openai/openai-dotnet` were skipped after repeated infrastructure
+failures, so the earlier statement that both runs completed all 219
+applies to the original runs only. The re-run submitted fewer findings
+with higher precision and fewer false positives, at lower recall.
+Across the re-run's review rounds, 89.4% of input tokens were served
+from the prompt cache (51,959,552 of 58,093,707), up from roughly 5%
+before the prompt-caching fixes.
+
+Resource totals for the full-corpus re-run (native Linux build, all
+217 completed pull requests; token counts are summed over review
+rounds from the run logs and include a small number of retried
+attempts):
+
+| Full-corpus re-run | Total | Average per PR |
+| --- | ---: | ---: |
+| Input tokens | 58,093,707 | 267,713 |
+| Cached input tokens | 51,959,552 (89.4%) | 239,445 |
+| Output tokens | 223,383 | 1,029 |
+| Review time | 8,766 s | 40.4 s |
 
 ### Resource usage sample
 
@@ -147,12 +171,8 @@ runs. Elapsed times exclude checkout and snapshot preparation and Terra scoring.
 
 | Average per task | Wrev native | Wrev Wasmtime cold | Wrev Wasmtime warm | Codex CLI native | Codex CLI in Docker |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Elapsed review time | 19.68 s | 21.92 s | 18.75 s | 12.67 s | 24.68 s |
 | CPU time | 0.48 s | 3.62 s | 0.41 s | 2.86 s | 9.52 s |
 | Peak RSS | 15.9 MiB | 170.3 MiB | 71.3 MiB | 285.7 MiB | 385.3 MiB |
-| Input tokens | 35,516 | 42,859 | 38,386 | 34,202 | 80,442 |
-| Cached input tokens | 2,944 | 6,528 | 1,920 | 22,229 | 64,683 |
-| Estimated model cost | $0.00358 | $0.00398 | $0.00395 | $0.00157 | $0.00260 |
 
 Both Codex runs used CLI v0.159.3. Native Codex ran on arm64 macOS with the
 read-only sandbox, timed with macOS `time`. The Docker run used an amd64
